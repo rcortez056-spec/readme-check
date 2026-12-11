@@ -58,10 +58,10 @@ Options:
 python3 -m unittest discover -s tests -t .
 ```
 
-The tests build throwaway repos and check the results, including broken links, missing paths, missing scripts and the command-line exit codes.
+The tests build throwaway repos and check the results, including broken links, missing paths, missing scripts, and the command-line exit codes.
 
 ## Built by
 
-Ramon Cortez, AI Architect, San Diego. [LinkedIn](https://linkedin.com/in/ramon-cortez-a227a2112)
+Ramon Cortez, AI Architect, San Diego. 
 
 MIT licensed.
