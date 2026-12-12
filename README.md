@@ -1,5 +1,7 @@
 # readme-check
 
+![tests](https://github.com/rcortez056-spec/readme-check/actions/workflows/tests.yml/badge.svg)
+
 Does your README match your repo?
 
 readme-check reads a README and checks the local things it points to: linked files and images, file and folder paths written in `code`, and commands in code blocks like `python tool.py` or `npm run build`. If the README says something exists and it doesn't, you get a list with line numbers.
