@@ -21,6 +21,11 @@ def build_parser():
         metavar="TEXT",
         help="skip any link or path containing TEXT (repeatable), e.g. --ignore dist/",
     )
+    parser.add_argument(
+        "--no-gitignore",
+        action="store_true",
+        help="do not skip links and paths that match the repo's .gitignore",
+    )
     parser.add_argument("--json", action="store_true", help="print the result as JSON")
     parser.add_argument("--version", action="version", version=f"readmecheck {__version__}")
     return parser
@@ -38,7 +43,7 @@ def main(argv=None, out=None):
         print("readmecheck: no README found", file=sys.stderr)
         return 2
 
-    report = check_readme(repo, readme, ignore=args.ignore)
+    report = check_readme(repo, readme, ignore=args.ignore, use_gitignore=not args.no_gitignore)
 
     if args.json:
         payload = {

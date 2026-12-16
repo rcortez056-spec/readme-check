@@ -76,6 +76,80 @@ class PathTests(unittest.TestCase):
         self.assertEqual(run(root, ignore=["dist/"]).problems, [])
 
 
+class FolderPathTests(unittest.TestCase):
+    def test_one_slash_folder_path_is_checked_when_first_part_is_a_real_folder(self):
+        root = make_repo({"src/app/main.py": "x"}, "Code lives in `src/app` and `src/gone`.\n")
+        report = run(root)
+        self.assertEqual(report.checked, 2)
+        self.assertEqual([p.text for p in report.problems], ["src/gone"])
+
+    def test_and_or_is_still_text_even_when_other_folders_exist(self):
+        root = make_repo({"src/a.py": "x"}, "Use this and/or that, with `and/or`.\n")
+        self.assertEqual(run(root).checked, 0)
+
+    def test_first_part_that_is_not_a_folder_is_not_a_path(self):
+        root = make_repo({"src/a.py": "x"}, "See `docs/guide` for more.\n")
+        report = run(root)
+        self.assertEqual((report.checked, report.problems), (0, []))
+
+    def test_hidden_folder_path(self):
+        root = make_repo({".github/workflows/t.yml": "x"}, "Config in `.github/workflows` and `.github/nope`.\n")
+        self.assertEqual([p.text for p in run(root).problems], [".github/nope"])
+
+    def test_folder_next_to_the_readme_counts(self):
+        root = make_repo({"docs/img/sub/a.png": "x"}, "")
+        with open(os.path.join(root, "docs", "README.md"), "w", encoding="utf-8") as handle:
+            handle.write("Pictures in `img/missing` and `img/sub`.\n")
+        report = check_readme(root, os.path.join(root, "docs", "README.md"))
+        self.assertEqual([p.text for p in report.problems], ["img/missing"])
+
+
+class GitignoreTests(unittest.TestCase):
+    def test_ignored_folder_and_file_are_skipped(self):
+        root = make_repo({".gitignore": "dist/\n*.log\n"},
+                         "Build goes to `dist/app.js`, logs to `run.log`, and `src/x.py` is missing.\n")
+        report = run(root)
+        self.assertEqual([p.text for p in report.problems], ["src/x.py"])
+        self.assertEqual(report.checked, 1)
+
+    def test_ignored_links_are_skipped(self):
+        root = make_repo({".gitignore": "build\n"}, "[out](build/index.html) [x](docs/none.md)\n")
+        self.assertEqual([p.text for p in run(root).problems], ["docs/none.md"])
+
+    def test_no_gitignore_flag_turns_it_off(self):
+        root = make_repo({".gitignore": "dist/\n"}, "Output: `dist/app.js`.\n")
+        self.assertEqual(run(root).problems, [])
+        self.assertEqual(len(run(root, use_gitignore=False).problems), 1)
+        out = io.StringIO()
+        self.assertEqual(main([root, "--no-gitignore"], out=out), 1)
+        self.assertEqual(main([root], out=io.StringIO()), 0)
+
+    def test_rules_anchoring_negation_and_comments(self):
+        gitignore = "# comment\n/top.txt\nout/*\n!out/keep.txt\n**/cache/\n"
+        root = make_repo({".gitignore": gitignore},
+                         "`top.txt` `sub/top.txt` `out/a.txt` `out/keep.txt` `a/b/cache/x.json`\n")
+        # top.txt at the root is ignored; sub/top.txt is not (anchored rule);
+        # out/a.txt is ignored; out/keep.txt is re-included so it is checked;
+        # anything under a cache folder is ignored.
+        self.assertEqual([p.text for p in run(root).problems], ["sub/top.txt", "out/keep.txt"])
+
+    def test_a_missing_file_that_is_not_ignored_is_still_flagged(self):
+        root = make_repo({".gitignore": "dist/\n"}, "Run `src/main.py`.\n")
+        self.assertEqual([p.text for p in run(root).problems], ["src/main.py"])
+
+    def test_paths_outside_the_repo_are_not_matched_by_gitignore(self):
+        root = make_repo({".gitignore": "*\n"}, "[up](../outside.md)\n")
+        self.assertEqual(len(run(root).problems), 1)
+
+    def test_repo_without_gitignore_works(self):
+        root = make_repo({}, "Run `src/main.py`.\n")
+        self.assertEqual(len(run(root).problems), 1)
+
+    def test_ignored_folder_path_without_trailing_slash(self):
+        root = make_repo({".gitignore": "dist/\n", "dist/x.js": "x"}, "Output in `dist/app`.\n")
+        self.assertEqual(run(root).problems, [])
+
+
 class CommandTests(unittest.TestCase):
     def test_python_script(self):
         root = make_repo({"tool.py": "x"}, "```bash\npython tool.py\npython3 other.py --x\n```\n")
